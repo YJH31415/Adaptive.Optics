@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'; import {Activity,Aperture,AudioWaveform,CircleDot,Orbit,Telescope} from 'lucide-react';
+import {useMemo,useState} from 'react'; import {Activity,Aperture,CircleDot,Orbit,Telescope} from 'lucide-react';
 type Star={x:number;y:number;r:number;a:number};
 const stars:Star[]=Array.from({length:150},(_,i)=>({x:i*73.17%100,y:i*37.91%100,r:i%3*.35+.45,a:i%6/10+.35}));
 function App(){const [az,setAz]=useState(180),[alt,setAlt]=useState(45),[seeing,setSeeing]=useState(1.2),[ao,setAo]=useState(true),[target,setTarget]=useState('Vega');const field=useMemo(()=>stars,[]);
