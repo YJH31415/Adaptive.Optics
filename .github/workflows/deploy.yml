@@ -19,14 +19,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Stellarium build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emscripten scons
+
+      - name: Check out Stellarium Web Engine
+        uses: actions/checkout@v4
+        with:
+          repository: Stellarium/stellarium-web-engine
+          path: .stellarium-engine
+
+      - name: Build Stellarium Web Engine
+        run: |
+          make -C .stellarium-engine js
+          mkdir -p public/stellarium public/skydata
+          cp .stellarium-engine/build/stellarium-web-engine.js public/stellarium/
+          cp .stellarium-engine/build/stellarium-web-engine.wasm public/stellarium/
+          cp .stellarium-engine/LICENSE-AGPL-3.0.txt public/stellarium/
+          cp -a .stellarium-engine/apps/test-skydata/. public/skydata/
+          printf '%s\n' 'Stellarium Web Engine source: https://github.com/Stellarium/stellarium-web-engine' 'License: GNU AGPL v3 (or commercial license from Stellarium Labs).' > public/stellarium/NOTICE.txt
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - run: npm install
       - run: npm run build
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+
   deploy:
     environment:
       name: github-pages
