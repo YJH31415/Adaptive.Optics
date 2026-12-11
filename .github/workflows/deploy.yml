@@ -33,7 +33,7 @@ jobs:
 
       - name: Build Stellarium Web Engine
         run: |
-          cd .stellarium-engine && emscons scons -j2 mode=release werror=0
+          (cd .stellarium-engine && emscons scons -j2 mode=release werror=0)
           mkdir -p public/stellarium public/skydata
           cp .stellarium-engine/build/stellarium-web-engine.js public/stellarium/
           cp .stellarium-engine/build/stellarium-web-engine.wasm public/stellarium/
