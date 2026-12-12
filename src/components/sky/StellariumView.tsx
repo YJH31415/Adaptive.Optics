@@ -1,36 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 
-type StellariumObject = {
-  designations?: () => string[];
-  getInfo?: (key: string) => unknown;
-};
-
+type StellariumObject = { designations?: () => string[] };
 type StellariumInstance = {
   core: {
     stars: { addDataSource: (source: { url: string }) => void };
     skycultures: { addDataSource: (source: { url: string; key: string }) => void };
     dsos: { addDataSource: (source: { url: string }) => void };
+    landscapes: { addDataSource: (source: { url: string; key: string }) => void; visible: boolean };
     milkyway: { addDataSource: (source: { url: string }) => void };
     planets: { addDataSource: (source: { url: string; key: string }) => void };
     selection?: StellariumObject | null;
   };
   change: (callback: (object: unknown, attribute: string) => void) => void;
 };
-
 declare global {
   interface Window {
     StelWebEngine?: (options: {
       wasmFile: string;
       canvas: HTMLCanvasElement;
       onReady: (instance: StellariumInstance) => void;
-    }) => void;
+    }) => unknown;
   }
 }
-
-type Props = {
-  onTargetChange: (name: string) => void;
-};
-
+type Props = { onTargetChange: (name: string) => void };
 let engineScriptPromise: Promise<void> | null = null;
 
 function loadEngineScript(src: string): Promise<void> {
@@ -43,7 +35,7 @@ function loadEngineScript(src: string): Promise<void> {
       script.onload = () => resolve();
       script.onerror = () => {
         engineScriptPromise = null;
-        reject(new Error('Stellarium 엔진 스크립트를 불러오지 못했습니다.'));
+        reject(new Error('Stellarium 엔진 JavaScript 파일을 불러오지 못했습니다.'));
       };
       document.head.appendChild(script);
     });
@@ -64,9 +56,11 @@ export default function StellariumView({ onTargetChange }: Props) {
 
     async function initialize() {
       try {
+        setStatus('STELLARIUM ENGINE LOADING');
         await loadEngineScript(`${engineBase}stellarium-web-engine.js`);
         if (!active || !canvasRef.current || !window.StelWebEngine) return;
 
+        setStatus('LOADING SKY CATALOGS');
         window.StelWebEngine({
           wasmFile: `${engineBase}stellarium-web-engine.wasm`,
           canvas: canvasRef.current,
@@ -74,37 +68,28 @@ export default function StellariumView({ onTargetChange }: Props) {
             if (!active) return;
             const core = stel.core;
 
-            // These data paths are copied from the upstream engine repository
-            // during the GitHub Pages build.
+            // Match the upstream Stellarium simple-html example.
             core.stars.addDataSource({ url: `${skyBase}stars` });
             core.skycultures.addDataSource({
               url: `${skyBase}skycultures/western`,
               key: 'western',
             });
             core.dsos.addDataSource({ url: `${skyBase}dso` });
+            core.landscapes.addDataSource({
+              url: `${skyBase}landscapes/guereins`,
+              key: 'guereins',
+            });
+            core.landscapes.visible = true;
             core.milkyway.addDataSource({ url: `${skyBase}surveys/milkyway` });
-            core.planets.addDataSource({
-              url: `${skyBase}surveys/sso/moon`,
-              key: 'moon',
-            });
-            core.planets.addDataSource({
-              url: `${skyBase}surveys/sso/sun`,
-              key: 'sun',
-            });
-            core.planets.addDataSource({
-              url: `${skyBase}surveys/sso/moon`,
-              key: 'default',
-            });
+            core.planets.addDataSource({ url: `${skyBase}surveys/sso/moon`, key: 'moon' });
+            core.planets.addDataSource({ url: `${skyBase}surveys/sso/sun`, key: 'sun' });
+            core.planets.addDataSource({ url: `${skyBase}surveys/sso/moon`, key: 'default' });
 
-            setStatus('STELLARIUM ENGINE READY');
+            setStatus('STELLARIUM READY · SKY DATA REGISTERED');
             stel.change((_object, attribute) => {
               if (!active || attribute === 'hovered') return;
-              const selected = core.selection;
-              if (!selected) return;
-              const designation = selected.designations?.()[0];
-              if (designation) {
-                onTargetChange(designation.replace(/^NAME /, ''));
-              }
+              const designation = core.selection?.designations?.()[0];
+              if (designation) onTargetChange(designation.replace(/^NAME /, ''));
             });
           },
         });
@@ -116,9 +101,7 @@ export default function StellariumView({ onTargetChange }: Props) {
     }
 
     void initialize();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [onTargetChange]);
 
   return (
@@ -128,7 +111,7 @@ export default function StellariumView({ onTargetChange }: Props) {
         <div className="stellarium-message">
           <b>Stellarium을 시작할 수 없습니다.</b>
           <span>{error}</span>
-          <small>GitHub Actions에서 엔진 빌드가 성공했는지 확인하세요.</small>
+          <small>브라우저 개발자 도구의 Console과 Network에서 실패한 skydata 요청을 확인하세요.</small>
         </div>
       ) : (
         <div className="stellarium-status">{status}</div>
